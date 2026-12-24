@@ -24,4 +24,4 @@ Flask Notes API with Docker, CI/CD and Infrastructure as Code.
 
 ## Author
 
-Induja
+Indujaa M.
