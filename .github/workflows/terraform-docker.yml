@@ -1,0 +1,60 @@
+
+name: Terraform Docker Deployment
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Build and Deploy Notes API
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Initialize
+        run: terraform -chdir=04-Notes-API/terraform init
+
+      - name: Terraform Format Check
+        run: terraform -chdir=04-Notes-API/terraform fmt -check
+
+      - name: Terraform Validate
+        run: terraform -chdir=04-Notes-API/terraform validate
+
+      - name: Terraform Plan
+        run: terraform -chdir=04-Notes-API/terraform plan
+
+      - name: Terraform Apply
+        run: terraform -chdir=04-Notes-API/terraform apply -auto-approve
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker Image to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          docker tag notes-api:latest "$DOCKERHUB_USERNAME/notes-api:latest"
+          docker push "$DOCKERHUB_USERNAME/notes-api:latest"
+
+      - name: Test Notes API
+        run: |
+          for i in {1..10}; do
+            if curl --fail http://localhost:5000/health; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Notes API health check failed"
+          exit 1
