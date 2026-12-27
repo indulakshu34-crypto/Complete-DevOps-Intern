@@ -18,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      ACR_NAME: ${{ vars.ACR_NAME }}
-      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+      ACR_NAME: notesacr2350
+      RESOURCE_GROUP: rg-notes-indu
+      CONTAINER_APP: notes-api
 
     steps:
       - name: Checkout repository
