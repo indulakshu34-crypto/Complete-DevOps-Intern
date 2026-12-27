@@ -1,0 +1,86 @@
+name: Notes API - Azure CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "04-Notes-API/**"
+      - ".github/workflows/azure-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-deploy:
+    name: Terraform, Test, Build and Deploy to Azure
+    runs-on: ubuntu-latest
+
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform initialize
+        run: terraform -chdir=04-Notes-API/terraform init
+
+      - name: Terraform format check
+        run: terraform -chdir=04-Notes-API/terraform fmt -check
+
+      - name: Terraform validate
+        run: terraform -chdir=04-Notes-API/terraform validate
+
+      - name: Terraform plan
+        run: terraform -chdir=04-Notes-API/terraform plan
+
+      - name: Terraform apply and build local Docker image
+        run: terraform -chdir=04-Notes-API/terraform apply -auto-approve
+
+      - name: Check Notes API health
+        run: |
+          for i in {1..15}; do
+            if curl --fail http://localhost:5000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Notes API health check failed"
+          exit 1
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Sign in to Azure Container Registry
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Tag and push image to ACR
+        run: |
+          IMAGE="$ACR_NAME.azurecr.io/notes-api:${GITHUB_SHA}"
+          docker tag notes-api:latest "$IMAGE"
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy image to Azure Container Apps
+        run: |
+          az containerapp update \
+            --name "$CONTAINER_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$IMAGE"
+
+      - name: Verify Azure deployment
+        run: |
+          az containerapp show \
+            --name "$CONTAINER_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" \
+            --output tsv
