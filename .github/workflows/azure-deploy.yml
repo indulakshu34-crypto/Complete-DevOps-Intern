@@ -1,3 +1,4 @@
+```yaml
 name: Notes API - Azure CI/CD
 
 on:
@@ -29,19 +30,14 @@ jobs:
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
 
-      - name: Terraform initialize
+      # Build the Docker image using the existing Terraform configuration
+      - name: Initialize Docker Terraform
         run: terraform -chdir=04-Notes-API/terraform init
 
-      - name: Terraform format check
-        run: terraform -chdir=04-Notes-API/terraform fmt -check
-
-      - name: Terraform validate
+      - name: Validate Docker Terraform
         run: terraform -chdir=04-Notes-API/terraform validate
 
-      - name: Terraform plan
-        run: terraform -chdir=04-Notes-API/terraform plan
-
-      - name: Terraform apply and build local Docker image
+      - name: Apply Docker Terraform
         run: terraform -chdir=04-Notes-API/terraform apply -auto-approve
 
       - name: Check Notes API health
@@ -55,11 +51,29 @@ jobs:
           echo "Notes API health check failed"
           exit 1
 
+      # Authenticate with Azure before initializing the Azure backend
       - name: Sign in to Azure
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      # Manage Azure infrastructure using the separate remote Terraform state
+      - name: Initialize Azure Terraform
+        run: terraform -chdir=04-Notes-API/terraform/azure init
+
+      - name: Format check Azure Terraform
+        run: terraform -chdir=04-Notes-API/terraform/azure fmt -check
+
+      - name: Validate Azure Terraform
+        run: terraform -chdir=04-Notes-API/terraform/azure validate
+
+      - name: Plan Azure infrastructure
+        run: terraform -chdir=04-Notes-API/terraform/azure plan
+
+      - name: Apply Azure infrastructure
+        run: terraform -chdir=04-Notes-API/terraform/azure apply -auto-approve
+
+      # Push the newly built Docker image to Azure Container Registry
       - name: Sign in to Azure Container Registry
         run: az acr login --name "$ACR_NAME"
 
@@ -70,6 +84,7 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
+      # Deploy the new image to Azure Container Apps
       - name: Deploy image to Azure Container Apps
         run: |
           az containerapp update \
@@ -84,3 +99,4 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv
+```
