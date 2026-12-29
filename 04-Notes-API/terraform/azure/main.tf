@@ -53,7 +53,8 @@ resource "azurerm_container_app" "app" {
   resource_group_name          = azurerm_resource_group.main.name
   container_app_environment_id = azurerm_container_app_environment.env.id
   revision_mode                = "Single"
-  workload_profile_name = "Consumption"
+  workload_profile_name        = "Consumption"
+
   secret {
     name = "notesacr2350azurecrio-notesacr2350"
   }
@@ -65,7 +66,7 @@ resource "azurerm_container_app" "app" {
   }
 
   ingress {
-    transport = "http"
+    transport        = "http"
     external_enabled = true
     target_port      = 5000
 
@@ -89,11 +90,9 @@ resource "azurerm_container_app" "app" {
 
   lifecycle {
     ignore_changes = [
-    secret,
-    template[0].cooldown_period_in_seconds,
-    template[0].polling_interval_in_seconds
-  ]
+      secret,
+      template[0].cooldown_period_in_seconds,
+      template[0].polling_interval_in_seconds
+    ]
+  }
 }
-  
-}
-
