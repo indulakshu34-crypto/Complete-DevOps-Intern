@@ -1,4 +1,3 @@
-```yaml
 name: Notes API - Azure CI/CD
 
 on:
@@ -99,4 +98,3 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv
-```
